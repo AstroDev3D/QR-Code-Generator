@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Generator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles if needed, though Tailwind handles most */
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        /* Custom scrollbar for history list */
+        #history-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        #history-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #history-list::-webkit-scrollbar-thumb {
+            background-color: #e5e7eb;
+            border-radius: 20px;
+        }
+        .ai-gradient {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-200 flex flex-col items-center justify-center p-4">
+
+    <div class="bg-white p-6 md:p-8 rounded-2xl shadow-xl w-full max-w-md flex flex-col items-center gap-6 transition-all duration-300 hover:shadow-2xl my-4">
+        
+        <div class="text-center space-y-1">
+            <h1 class="text-2xl font-bold text-gray-800">QR Generator</h1>
+            <p class="text-gray-500 text-sm">Type below or use Magic Fill to format instantly</p>
+        </div>
+
+        <!-- QR Display Container -->
+        <div id="qr-container" class="bg-white p-4 rounded-xl border-2 border-gray-100 shadow-sm relative min-h-[290px] min-w-[290px] w-full flex items-center justify-center">
+            
+            <!-- Loading Spinner (Hidden by default) -->
+            <div id="loading-spinner" class="absolute inset-0 flex items-center justify-center bg-white/80 z-10 hidden">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden w-64 h-64 flex items-center justify-center text-gray-400 bg-gray-50 rounded-lg">
+                <span class="text-sm">No Data</span>
+            </div>
+
+            <!-- QR Image -->
+            <img 
+                id="qr-image" 
+                src="" 
+                alt="QR Code" 
+                class="w-full h-auto max-w-[256px] object-contain transition-opacity duration-300"
+                style="display: none;"
+            >
+        </div>
+
+        <!-- Input Area -->
+        <div class="w-full space-y-4">
+            
+            <!-- Magic Feature Toggle -->
+            <div class="flex justify-between items-end">
+                <label for="qr-input" class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1">QR Content</label>
+                <button id="btn-toggle-magic" class="text-xs font-bold text-purple-600 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-3 py-1 rounded-full transition-all flex items-center gap-1 border border-purple-100">
+                    ✨ Magic Fill
+                </button>
+            </div>
+
+            <!-- Magic Panel (Hidden by default) -->
+            <div id="magic-panel" class="hidden bg-gradient-to-br from-purple-50 to-indigo-50 p-4 rounded-xl border border-purple-100 shadow-inner space-y-3 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-2 opacity-5 pointer-events-none">
+                    <svg class="w-24 h-24" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 100 2h1z" fill-rule="evenodd" clip-rule="evenodd"></path></svg>
+                </div>
+                
+                <p class="text-xs text-gray-600">Try "Insta username", "Spotify song", "2FA secret", "Wifi for Guest", "Paypal user", "Zoom 123456", or "Map 40.7,-74.0"</p>
+                
+                <textarea id="magic-input" rows="2" class="w-full px-3 py-2 text-sm border border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none bg-white/80 resize-none" placeholder="e.g. 'Wifi for HomeNet password secret'"></textarea>
+                
+                <button id="btn-magic-generate" class="w-full py-2 ai-gradient text-white rounded-lg text-sm font-bold hover:shadow-lg hover:opacity-90 transition-all flex justify-center items-center gap-2">
+                    <span id="magic-btn-text">✨ Format & Generate</span>
+                </button>
+            </div>
+
+            <!-- Main Input -->
+            <input
+                id="qr-input"
+                type="text"
+                value="sayanmondal.co@gmail.com"
+                placeholder="Enter URL, email, or text..."
+                class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-gray-800 placeholder-gray-400"
+            />
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <button
+                        id="btn-clear"
+                        class="px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                    >
+                        Clear
+                    </button>
+                    <button
+                        id="btn-save"
+                        class="px-4 py-2.5 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                        Save
+                    </button>
+                </div>
+                <button
+                    id="btn-download"
+                    class="w-full px-4 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Download PNG
+                </button>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div id="history-container" class="w-full border-t border-gray-100 pt-4 hidden">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-sm font-bold text-gray-700 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    History
+                </h3>
+                <button id="btn-clear-history" class="text-xs text-red-500 hover:text-red-700 font-medium hover:underline">Clear History</button>
+            </div>
+            <div id="history-list" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                <!-- History items will be injected here -->
+            </div>
+        </div>
+
+        <!-- Footer Info -->
+        <div class="text-center pt-2 border-t border-gray-100 w-full">
+            <p class="text-xs text-gray-400 truncate max-w-xs mx-auto">
+                Current data: <span id="current-data-text">(Empty)</span>
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM Elements
+        const qrInput = document.getElementById('qr-input');
+        const qrImage = document.getElementById('qr-image');
+        const emptyState = document.getElementById('empty-state');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const btnClear = document.getElementById('btn-clear');
+        const btnSave = document.getElementById('btn-save');
+        const btnDownload = document.getElementById('btn-download');
+        const currentDataText = document.getElementById('current-data-text');
+        
+        // History Elements
+        const historyContainer = document.getElementById('history-container');
+        const historyList = document.getElementById('history-list');
+        const btnClearHistory = document.getElementById('btn-clear-history');
+
+        // Magic Fill Elements
+        const btnToggleMagic = document.getElementById('btn-toggle-magic');
+        const magicPanel = document.getElementById('magic-panel');
+        const magicInput = document.getElementById('magic-input');
+        const btnMagicGenerate = document.getElementById('btn-magic-generate');
+
+        // State
+        let inputValue = qrInput.value;
+        let qrValue = inputValue;
+        let debounceTimer;
+        // Load history from local storage or empty array
+        let history = JSON.parse(localStorage.getItem('qr_history') || '[]');
+
+        // Initialize
+        updateQRDisplay(qrValue);
+        renderHistory();
+
+        // Event Listeners
+        qrInput.addEventListener('input', (e) => {
+            inputValue = e.target.value;
+            handleInputChange();
+        });
+
+        // Toggle Magic Panel
+        btnToggleMagic.addEventListener('click', () => {
+            if (magicPanel.classList.contains('hidden')) {
+                magicPanel.classList.remove('hidden');
+                magicInput.focus();
+                btnToggleMagic.textContent = "❌ Close Magic";
+                btnToggleMagic.classList.replace('text-purple-600', 'text-gray-500');
+            } else {
+                magicPanel.classList.add('hidden');
+                btnToggleMagic.textContent = "✨ Magic Fill";
+                btnToggleMagic.classList.replace('text-gray-500', 'text-purple-600');
+            }
+        });
+
+        // Trigger Magic Generation
+        btnMagicGenerate.addEventListener('click', generateMagicContent);
+        
+        // Allow pressing Enter in magic input to submit
+        magicInput.addEventListener('keydown', (e) => {
+             if (e.key === 'Enter' && !e.shiftKey) {
+                 e.preventDefault();
+                 generateMagicContent();
+             }
+        });
+
+        btnClear.addEventListener('click', () => {
+            qrInput.value = '';
+            inputValue = '';
+            qrValue = '';
+            updateQRDisplay('');
+            qrInput.focus();
+        });
+
+        btnSave.addEventListener('click', () => {
+            addToHistory(inputValue);
+        });
+
+        btnDownload.addEventListener('click', downloadQRCode);
+
+        btnClearHistory.addEventListener('click', () => {
+            history = [];
+            localStorage.setItem('qr_history', JSON.stringify(history));
+            renderHistory();
+        });
+
+        function handleInputChange() {
+            // Debounce logic (500ms)
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                qrValue = inputValue;
+                updateQRDisplay(qrValue);
+            }, 500);
+        }
+
+        // --- Offline "Magic" Logic ---
+
+        function generateMagicContent() {
+            const rawText = magicInput.value.trim();
+            if (!rawText) return;
+
+            const formatted = parseSmartContent(rawText);
+            
+            // Update main input
+            qrInput.value = formatted;
+            inputValue = formatted;
+            handleInputChange(); // Trigger QR update
+            qrInput.focus();
+        }
+
+        function parseSmartContent(text) {
+            const lower = text.toLowerCase();
+            const originalText = text;
+
+            // --- SOCIAL MEDIA HANDLES (HTTPS Links) ---
+            
+            // Instagram
+            if (lower.startsWith('insta') || lower.startsWith('instagram')) {
+                const user = text.match(/(?:insta|instagram)(?:gram)?\s+@?([a-zA-Z0-9._]+)/i);
+                if (user) return `https://instagram.com/${user[1]}`;
+            }
+
+            // Twitter / X
+            if (lower.startsWith('twitter') || lower.startsWith('x ') || lower === 'x') {
+                const user = text.match(/(?:twitter|x)\s+@?([a-zA-Z0-9_]+)/i);
+                if (user) return `https://twitter.com/${user[1]}`;
+            }
+
+            // TikTok
+            if (lower.startsWith('tiktok')) {
+                const user = text.match(/tiktok\s+@?([a-zA-Z0-9._]+)/i);
+                if (user) return `https://tiktok.com/@${user[1]}`;
+            }
+
+            // Facebook
+            if (lower.startsWith('fb') || lower.startsWith('facebook')) {
+                const user = text.match(/(?:fb|facebook)\s+([a-zA-Z0-9.]+)/i);
+                if (user) return `https://facebook.com/${user[1]}`;
+            }
+
+            // LinkedIn
+            if (lower.startsWith('linkedin')) {
+                const user = text.match(/linkedin\s+([a-zA-Z0-9\-]+)/i);
+                if (user) return `https://linkedin.com/in/${user[1]}`;
+            }
+
+            // GitHub
+            if (lower.startsWith('github') || lower.startsWith('git')) {
+                const user = text.match(/(?:github|git)\s+([a-zA-Z0-9\-]+)/i);
+                if (user) return `https://github.com/${user[1]}`;
+            }
+
+            // Telegram
+            if (lower.startsWith('telegram') || lower.startsWith('tg')) {
+                const user = text.match(/(?:telegram|tg)\s+@?([a-zA-Z0-9_]+)/i);
+                if (user) return `https://t.me/${user[1]}`;
+            }
+
+            // YouTube
+            if (lower.startsWith('youtube') || lower.startsWith('yt')) {
+                const user = text.match(/(?:youtube|yt)\s+@?([a-zA-Z0-9._\-]+)/i);
+                if (user) return `https://youtube.com/@${user[1]}`;
+            }
+            
+            // Snapchat
+            if (lower.startsWith('snap') || lower.startsWith('snapchat')) {
+                const user = text.match(/(?:snap|snapchat)\s+([a-zA-Z0-9._\-]+)/i);
+                if (user) return `https://snapchat.com/add/${user[1]}`;
+            }
+
+            // --- MESSAGING & COMMUNICATION ---
+
+            // WhatsApp
+            if (lower.startsWith('whatsapp') || lower.startsWith('wa')) {
+                const phoneMatch = text.match(/(\+?\d[\d\-\(\)\s]{5,})/);
+                if (phoneMatch) {
+                    const phone = phoneMatch[0].replace(/\D/g, ''); 
+                    return `https://wa.me/${phone}`;
+                }
+            }
+
+            // Skype
+            if (lower.startsWith('skype')) {
+                const user = text.match(/skype\s+([a-zA-Z0-9\._-]+)/i);
+                if (user) return `skype:${user[1]}?call`;
+            }
+
+            // FaceTime
+            if (lower.startsWith('facetime')) {
+                const target = text.match(/facetime\s+([^\s]+)/i);
+                if (target) return `facetime:${target[1]}`;
+            }
+
+            // Phone Call
+            if (lower.startsWith('call') || lower.startsWith('phone') || lower.startsWith('tel')) {
+                const phoneMatch = text.match(/(\+?\d[\d\-\(\)\s]{5,})/);
+                if (phoneMatch) {
+                    const phone = phoneMatch[0].replace(/[\s\(\)\-]/g, '');
+                    return `tel:${phone}`;
+                }
+            }
+
+            // SMS
+            if (lower.includes('sms') || lower.includes('text') || lower.includes('message')) {
+                const phoneMatch = text.match(/(\+?[\d\-\(\)\s]{7,})/);
+                if (phoneMatch) {
+                    const phone = phoneMatch[1].replace(/\s/g, ''); 
+                    let msg = "";
+                    const explicitMsg = text.match(/(?:saying|message|body)\s+(.+)$/i);
+                    if (explicitMsg) {
+                        msg = explicitMsg[1];
+                    } else {
+                        const numberIndex = text.indexOf(phoneMatch[0]);
+                        if (numberIndex !== -1) {
+                            const afterNumber = text.substring(numberIndex + phoneMatch[0].length).trim();
+                            if (afterNumber) msg = afterNumber;
+                        }
+                    }
+                    return `smsto:${phone}:${msg}`;
+                }
+            }
+
+            // Email
+            if (lower.includes('email') || lower.includes('mail')) {
+                const emailMatch = text.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/);
+                if (emailMatch) {
+                    const email = emailMatch[1];
+                    const subjectMatch = text.match(/subject\s+["']?([^"']+)["']?/i);
+                    const subject = subjectMatch ? subjectMatch[1] : '';
+                    if (subject) {
+                        return `mailto:${email}?subject=${encodeURIComponent(subject)}`;
+                    } else {
+                        return `mailto:${email}`;
+                    }
+                }
+            }
+
+            // --- UTILITIES ---
+
+            // WiFi
+            if (lower.includes('wifi') || lower.includes('network')) {
+                const ssidMatch = text.match(/(?:for|network|ssid|name|wifi)\s+["']?([^"'\s,]+)["']?/i);
+                const passMatch = text.match(/(?:password|pass|pw|key)\s+["']?([^"'\s,]+)["']?/i);
+                
+                const ssid = ssidMatch ? ssidMatch[1] : 'MyNetwork';
+                const pass = passMatch ? passMatch[1] : '';
+                const type = pass ? 'WPA' : 'nopass';
+                return `WIFI:S:${ssid};T:${type};P:${pass};;`;
+            }
+
+            // Geo Location (Map)
+            if (lower.startsWith('map') || lower.startsWith('location') || lower.startsWith('geo')) {
+                const coords = text.match(/(-?\d+(\.\d+)?)[,\s]+(-?\d+(\.\d+)?)/);
+                if (coords) return `geo:${coords[1]},${coords[3]}`;
+            }
+
+            // Calendar Event
+            if (lower.startsWith('event')) {
+                const titleMatch = text.match(/event\s+(.+)$/i);
+                const title = titleMatch ? titleMatch[1] : "New Event";
+                return `BEGIN:VEVENT\nSUMMARY:${title}\nEND:VEVENT`;
+            }
+
+            // Contact / vCard
+            if (lower.startsWith('contact') || lower.startsWith('vcard')) {
+                let name = "Unknown";
+                let phone = "";
+                let email = "";
+                let org = "";
+
+                const nameMatch = text.match(/(?:contact|vcard)\s+([^,]+?)(?:\s+(?:phone|email|org|company|tel)|$)/i);
+                if (nameMatch) name = nameMatch[1].trim();
+
+                const phoneMatch = text.match(/(?:phone|tel|mobile)\s+([\d\-\+\s\(\)]+)/i);
+                if (phoneMatch) phone = phoneMatch[1].trim();
+
+                const emailMatch = text.match(/(?:email|mail)\s+([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/i);
+                if (emailMatch) email = emailMatch[1].trim();
+                
+                const orgMatch = text.match(/(?:company|org)\s+([^,]+?)(?:\s+(?:phone|email)|$)/i);
+                if (orgMatch) org = orgMatch[1].trim();
+
+                return `BEGIN:VCARD\nVERSION:3.0\nN:;${name};;;\nFN:${name}\nORG:${org}\nTEL:${phone}\nEMAIL:${email}\nEND:VCARD`;
+            }
+
+            // 2FA / Authenticator (TOTP)
+            // Pattern: "2fa [secret] [account]"
+            if (lower.startsWith('2fa') || lower.startsWith('totp') || lower.startsWith('auth')) {
+                // Extract secret (usually alphanumeric, no spaces, length > 8)
+                const parts = text.split(/\s+/).slice(1);
+                // Heuristic: longest alphanumeric string is likely the secret
+                let secret = "";
+                let account = "MyApp";
+                
+                if (parts.length > 0) {
+                     // Assume first arg is secret if it looks like one, else account
+                     if (parts[0].length > 6 && /^[a-z2-7]+$/i.test(parts[0])) { // Base32 check roughly
+                         secret = parts[0];
+                         if (parts.length > 1) account = parts.slice(1).join(" ");
+                     } else {
+                         // Maybe format was "2fa MyAccount secret123"
+                         account = parts[0];
+                         if (parts.length > 1) secret = parts[parts.length-1];
+                     }
+                }
+                
+                if (secret) {
+                    return `otpauth://totp/${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(account)}`;
+                }
+            }
+
+            // --- PAYMENTS ---
+
+            // PayPal
+            if (lower.startsWith('paypal')) {
+                const user = text.match(/paypal\s+([^\s]+)/i);
+                if (user) return `https://paypal.me/${user[1]}`;
+            }
+
+            // UPI
+            if (lower.startsWith('upi')) {
+                const vpa = text.match(/upi\s+([^\s]+)/i);
+                if (vpa) return `upi://pay?pa=${vpa[1]}&pn=Payee`; 
+            }
+
+            // Crypto
+            if (lower.startsWith('bitcoin') || lower.startsWith('btc')) {
+                const addr = text.match(/(?:bitcoin|btc)\s+([a-zA-Z0-9]+)/i);
+                if(addr) return `bitcoin:${addr[1]}`;
+            }
+            if (lower.startsWith('eth') || lower.startsWith('ethereum')) {
+                 const addr = text.match(/(?:eth|ethereum)\s+(0x[a-fA-F0-9]{40})/i);
+                 if(addr) return `ethereum:${addr[1]}`;
+            }
+
+            // --- APP STORES ---
+
+            // Play Store
+            if (lower.startsWith('playstore') || lower.startsWith('android app')) {
+                const pkg = text.match(/(?:playstore|app)\s+([a-zA-Z0-9._]+)/i);
+                if (pkg) return `market://details?id=${pkg[1]}`;
+            }
+
+            // App Store (iOS)
+            if (lower.startsWith('appstore') || lower.startsWith('ios app')) {
+                const id = text.match(/(?:appstore|ios app)\s+(\d+)/i);
+                if (id) return `itms-apps://itunes.apple.com/app/id${id[1]}`;
+            }
+
+            // --- ENTERTAINMENT ---
+
+            // Spotify
+            if (lower.startsWith('spotify')) {
+                // Check if it is a search query or a direct URI
+                const rest = text.replace(/^spotify\s+/i, '');
+                if (rest.includes(':')) {
+                    // Assume URI like user:123 or track:123
+                    return `spotify:${rest}`;
+                } else {
+                    // Search
+                    return `spotify:search:${encodeURIComponent(rest)}`;
+                }
+            }
+
+            // Zoom
+            if (lower.startsWith('zoom')) {
+                const conf = text.match(/zoom\s+(\d+)/i);
+                if (conf) return `https://zoom.us/j/${conf[1]}`;
+            }
+
+            // Magnet Link (Torrent)
+            if (lower.startsWith('magnet')) {
+                // If the user just pastes a hash, we can construct a basic magnet
+                const hash = text.match(/magnet\s+([a-fA-F0-9]{40})/i);
+                if (hash) return `magnet:?xt=urn:btih:${hash[1]}`;
+                // If they pasted a full magnet link, the URL detector below will likely catch it or we return raw
+            }
+
+            // --- GENERIC URL ---
+            if (lower.includes('http') || lower.includes('www') || lower.includes('.com') || lower.includes('.net') || lower.includes('.org') || lower.includes('.io')) {
+                 const urlMatch = text.match(/(https?:\/\/[^\s]+)|(www\.[^\s]+)|([a-zA-Z0-9-]+\.[a-z]{2,}[^\s]*)/);
+                 if (urlMatch) {
+                     let url = urlMatch[0];
+                     if (!url.startsWith('http') && !url.startsWith('magnet')) {
+                         url = 'https://' + url;
+                     }
+                     return url;
+                 }
+            }
+            
+            // Fallback: return original text
+            return text;
+        }
+
+
+        // --- Existing Core Logic ---
+
+        function updateQRDisplay(val) {
+            // Update footer text
+            currentDataText.textContent = val || "(Empty)";
+
+            if (!val) {
+                // Show empty state
+                qrImage.style.display = 'none';
+                loadingSpinner.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                btnDownload.disabled = true;
+                btnSave.disabled = true; 
+                btnSave.classList.add('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            // Hide empty state, show spinner
+            emptyState.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+            qrImage.style.opacity = '0.5';
+            btnDownload.disabled = false;
+            btnSave.disabled = false;
+            btnSave.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            // Construct API URL
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(val)}&bgcolor=ffffff`;
+
+            // Set image source
+            qrImage.src = qrUrl;
+            qrImage.style.display = 'block';
+
+            // Handle image load
+            qrImage.onload = () => {
+                loadingSpinner.classList.add('hidden');
+                qrImage.style.opacity = '1';
+            };
+        }
+
+        function addToHistory(data) {
+            if (!data) return;
+
+            // Remove if exists (to move it to top)
+            history = history.filter(item => item !== data);
+            
+            // Add to beginning
+            history.unshift(data);
+
+            // Limit to last 5 items
+            if (history.length > 5) {
+                history.pop();
+            }
+
+            // Save and render
+            localStorage.setItem('qr_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (history.length === 0) {
+                historyContainer.classList.add('hidden');
+                return;
+            }
+
+            historyContainer.classList.remove('hidden');
+            historyList.innerHTML = '';
+
+            history.forEach(item => {
+                const button = document.createElement('button');
+                button.className = "w-full text-left px-3 py-2 text-sm text-gray-600 bg-gray-50 hover:bg-gray-100 rounded-md truncate transition-colors flex items-center gap-2 group border border-gray-100";
+                
+                // Add icon
+                button.innerHTML = `
+                    <svg class="w-4 h-4 text-gray-400 group-hover:text-blue-500 min-w-[16px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                    <span class="truncate">${escapeHtml(item)}</span>
+                `;
+
+                // Add click handler to restore history
+                button.onclick = () => {
+                    inputValue = item;
+                    qrInput.value = item;
+                    qrValue = item;
+                    updateQRDisplay(item);
+                };
+
+                historyList.appendChild(button);
+            });
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        async function downloadQRCode() {
+            if (!qrValue) return;
+
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(qrValue)}&bgcolor=ffffff`;
+
+            try {
+                // Change button state to indicate loading
+                const originalContent = btnDownload.innerHTML;
+                btnDownload.innerHTML = `<div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>`;
+                btnDownload.disabled = true;
+
+                // Fetch the image as a blob
+                const response = await fetch(qrUrl);
+                const blob = await response.blob();
+                
+                // Create an object URL for the blob
+                const downloadUrl = URL.createObjectURL(blob);
+                
+                // Trigger download
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = 'qr-code.png';
+                document.body.appendChild(link);
+                link.click();
+                
+                // Cleanup
+                document.body.removeChild(link);
+                URL.revokeObjectURL(downloadUrl);
+                
+                // Restore button immediately
+                btnDownload.innerHTML = originalContent;
+                btnDownload.disabled = false;
+            } catch (error) {
+                console.error("Error downloading QR code:", error);
+                alert("Failed to download image. Please try again.");
+                btnDownload.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Download PNG
+                `;
+                btnDownload.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
